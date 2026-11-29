@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Waste Segregation (Standalone)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #162033;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 68%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 1.32rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .camera-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #060a14;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .scan-reticle {
+      position: absolute;
+      width: 58%;
+      height: 58%;
+      border: 2px dashed rgba(255, 255, 255, 0.45);
+      border-radius: 16px;
+      pointer-events: none;
+      display: none;
+    }
+
+    .placeholder {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 16px;
+      line-height: 1.45;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: 13px;
+      padding: 11px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.2s ease, background 0.2s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .controls button {
+      flex: 1;
+    }
+
+    #start-btn {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #052e16;
+    }
+
+    #stop-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    #voice-btn {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    #voice-btn.muted {
+      background: rgba(248, 113, 113, 0.15);
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .result-card {
+      background: rgba(11, 17, 32, 0.8);
+      border: 1px solid var(--border);
+      border-left: 5px solid #22c55e;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      transition: border-color 0.25s ease;
+    }
+
+    .result-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .detected-label {
+      font-size: 1.18rem;
+      font-weight: 700;
+    }
+
+    .confidence-pill {
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .bin-advice {
+      margin-top: 6px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      line-height: 1.42;
+    }
+
+    .demo-section {
+      background: rgba(11, 17, 32, 0.5);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .demo-title {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .demo-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .demo-btn {
+      padding: 9px 8px;
+      font-size: 0.8rem;
+      background: rgba(255, 255, 255, 0.07);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .demo-btn.plastic:hover { border-color: #3b82f6; color: #93c5fd; }
+    .demo-btn.paper:hover   { border-color: #eab308; color: #fde047; }
+    .demo-btn.organic:hover { border-color: #22c55e; color: #86efac; }
+
+    .status-note {
+      margin-top: 11px;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="badge">Standalone • Live Camera + Voice</div>
+      <h1>AI Waste Segregation</h1>
+      <p class="subtitle">Bin kisi external model ke camera aur voice se waste dustbin batayein</p>
+    </div>
+
+    <div class="camera-box">
+      <video id="video" playsinline autoplay muted></video>
+      <div class="scan-reticle" id="reticle"></div>
+      <div class="placeholder" id="placeholder">
+        "Start Camera" dabayein aur phone camera permission allow karein.
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="start-btn" onclick="startCamera()">Start Camera</button>
+      <button id="stop-btn" onclick="stopCamera()" disabled>Stop</button>
+      <button id="voice-btn" onclick="toggleVoice()">Voice: ON</button>
+    </div>
+
+    <div class="result-card" id="result-card">
+      <div class="result-top">
+        <span class="detected-label" id="detected-label">Ready</span>
+        <span class="confidence-pill" id="confidence-pill">0%</span>
+      </div>
+      <p class="bin-advice" id="bin-advice">
+        Camera start karein ya niche diye gaye Quick Test buttons se check karein.
+      </p>
+    </div>
+
+    <div class="demo-section">
+      <div class="demo-title">Quick Demo / Test Buttons (Instant Dustbin + Voice)</div>
+      <div class="demo-buttons">
+        <button class="demo-btn plastic" onclick="triggerCategory('Plastic', 92, true)">Plastic</button>
+        <button class="demo-btn paper" onclick="triggerCategory('Paper', 90, true)">Paper</button>
+        <button class="demo-btn organic" onclick="triggerCategory('Organic', 91, true)">Organic</button>
+      </div>
+    </div>
+
+    <div class="status-note" id="status-note">
+      Offline-ready browser speech + live camera mode.
+    </div>
+  </div>
+
+  <canvas id="work-canvas" width="120" height="90" style="display:none;"></canvas>
+
+  <script>
+    const videoEl = document.getElementById("video");
+    const reticleEl = document.getElementById("reticle");
+    const placeholderEl = document.getElementById("placeholder");
+    const startBtn = document.getElementById("start-btn");
+    const stopBtn = document.getElementById("stop-btn");
+    const voiceBtn = document.getElementById("voice-btn");
+    const detectedLabelEl = document.getElementById("detected-label");
+    const confidencePillEl = document.getElementById("confidence-pill");
+    const binAdviceEl = document.getElementById("bin-advice");
+    const resultCardEl = document.getElementById("result-card");
+    const statusNoteEl = document.getElementById("status-note");
+    const workCanvas = document.getElementById("work-canvas");
+    const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
+
+    let stream = null;
+    let scanTimer = null;
+    let manualLockUntil = 0;
+
+    let voiceEnabled = true;
+    let lastSpokenLabel = "";
+    let lastSpokenTime = 0;
+    const SPEAK_COOLDOWN_MS = 4000;
+
+    const CATEGORIES = {
+      Plastic: {
+        advice: "Blue / Dry Recyclable Bin mein dalein (bottle/wrapper ko crush kar lein).",
+        speech: "Plastic detected. Please put it in the blue dry waste bin.",
+        color: "#3b82f6"
+      },
+      Paper: {
+        advice: "Blue / Dry Paper Bin mein dalein (kagaz ya cardboard sukha rakhein).",
+        speech: "Paper detected. Please put it in the blue dry waste bin.",
+        color: "#eab308"
+      },
+      Organic: {
+        advice: "Green / Wet Compostable Bin mein dalein (patte, chhilke, khana).",
+        speech: "Organic waste detected. Please put it in the green wet waste bin.",
+        color: "#22c55e"
+      },
+      Background: {
+        advice: "Koi waste item center box mein nahi mila — object samne layein.",
+        speech: "",
+        color: "#64748b"
+      }
+    };
+
+    function speak(label, text, force = false) {
+      if (!voiceEnabled || !text || !("speechSynthesis" in window)) return;
+      const now = Date.now();
+      if (!force) {
+        if (label === lastSpokenLabel && now - lastSpokenTime < SPEAK_COOLDOWN_MS) return;
+        if (now - lastSpokenTime < 1800) return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-IN";
+      utterance.rate = 1;
+      window.speechSynthesis.speak(utterance);
+      lastSpokenLabel = label;
+      lastSpokenTime = now;
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      if (voiceEnabled) {
+        voiceBtn.textContent = "Voice: ON";
+        voiceBtn.classList.remove("muted");
+      } else {
+        voiceBtn.textContent = "Voice: OFF";
+        voiceBtn.classList.add("muted");
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+        }
+      }
+    }
+
+    function triggerCategory(categoryName, confidence, isManual = false) {
+      const info = CATEGORIES[categoryName] || CATEGORIES.Background;
+      detectedLabelEl.textContent = categoryName;
+      confidencePillEl.textContent = `${confidence}%`;
+      binAdviceEl.textContent = info.advice;
+      resultCardEl.style.borderLeftColor = info.color;
+
+      if (isManual) {
+        manualLockUntil = Date.now() + 3000;
+        speak(categoryName, info.speech, true);
+      } else if (categoryName !== "Background" && confidence >= 72) {
+        speak(categoryName, info.speech, false);
+      }
+    }
+
+    function analyzeFrame() {
+      if (!videoEl.srcObject || videoEl.readyState < 2) return;
+      if (Date.now() < manualLockUntil) return;
+
+      // Center box region (30% to 70% width & height)
+      const sx = Math.floor(workCanvas.width * 0.3);
+      const sy = Math.floor(workCanvas.height * 0.3);
+      const sw = Math.floor(workCanvas.width * 0.4);
+      const sh = Math.floor(workCanvas.height * 0.4);
+
+      ctx.drawImage(videoEl, 0, 0, workCanvas.width, workCanvas.height);
+      const frame = ctx.getImageData(sx, sy, sw, sh).data;
+
+      let total = 0;
+      let brightCount = 0;
+      let greenDominant = 0;
+      let highSaturation = 0;
+
+      for (let i = 0; i < frame.length; i += 4) {
+        const r = frame[i];
+        const g = frame[i + 1];
+        const b = frame[i + 2];
+        total++;
+
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const brightness = (r + g + b) / 3;
+        const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
+
+        if (brightness > 175) brightCount++;
+        if (g > r + 14 && g > b + 8) greenDominant++;
+        if (sat > 0.42 && brightness > 65) highSaturation++;
+      }
+
+      const brightRatio = brightCount / total;
+      const greenRatio = greenDominant / total;
+      const satRatio = highSaturation / total;
+
+      if (greenRatio > 0.24) {
+        const conf = Math.min(94, Math.round(68 + greenRatio * 80));
+        triggerCategory("Organic", conf, false);
+      } else if (brightRatio > 0.52 && satRatio < 0.22) {
+        const conf = Math.min(92, Math.round(66 + brightRatio * 40));
+        triggerCategory("Paper", conf, false);
+      } else if (satRatio > 0.28) {
+        const conf = Math.min(91, Math.round(66 + satRatio * 65));
+        triggerCategory("Plastic", conf, false);
+      } else {
+        triggerCategory("Background", 55, false);
+      }
+    }
+
+    async function startCamera() {
+      startBtn.disabled = true;
+      statusNoteEl.textContent = "Camera open ho raha hai...";
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+
+        videoEl.srcObject = stream;
+        videoEl.style.display = "block";
+        reticleEl.style.display = "block";
+        placeholderEl.style.display = "none";
+        stopBtn.disabled = false;
+        statusNoteEl.textContent = "Live camera active — object ko center box mein rakhein.";
+
+        scanTimer = setInterval(analyzeFrame, 700);
+      } catch (err) {
+        console.error(err);
+        startBtn.disabled = false;
+        statusNoteEl.textContent = "Camera access nahi mila. Browser permission aur HTTPS check karein.";
+      }
+    }
+
+    function stopCamera() {
+      if (scanTimer) {
+        clearInterval(scanTimer);
+        scanTimer = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+      }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      lastSpokenLabel = "";
+      videoEl.style.display = "none";
+      reticleEl.style.display = "none";
+      placeholderEl.style.display = "block";
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      statusNoteEl.textContent = "Camera stopped.";
+    }
+  </script>
+</body>
+  </html>
+  
